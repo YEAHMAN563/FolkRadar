@@ -35,7 +35,7 @@ This application operates **entirely outside** the CS2 process with **NO injecti
    - Receives data from collector (port 3000)
    - Validates incoming snapshots
    - Broadcasts to web clients via WebSocket
-   - Serves static web files (port 8080)
+   - Serves static web files and `/api/state` (port 8787)
 
 3. **Web Interface** (`web/`)
    - Real-time radar display with CS2 map backgrounds
@@ -100,7 +100,7 @@ This application operates **entirely outside** the CS2 process with **NO injecti
 
 5. **Open browser:**
    ```
-   http://localhost:8080
+   http://localhost:8787
    ```
 
 ## Usage
@@ -213,17 +213,22 @@ https://github.com/a2x/cs2-dumper/blob/main/output/offsets.hpp
 
 ### Coordinate Transformation
 
-World coordinates from CS2 are converted to 2D radar coordinates:
+World coordinates from CS2 are converted with each map's overview origin and scale:
 
 ```javascript
-// Convert CS2 world position to radar percentage
-function worldToRadarCoords(worldX, worldY, mapName) {
-  const bounds = MAP_BOUNDS[mapName]; // Map-specific boundaries
-  let x = (worldX - bounds.minX) / (bounds.maxX - bounds.minX);
-  let y = (worldY - bounds.minY) / (bounds.maxY - bounds.minY);
-  return { x: x * 100, y: (1 - y) * 100 }; // 0-100% range
-}
+x = (worldX - posX) / (scale * 1024)
+y = (posY - worldY) / (scale * 1024)
 ```
+
+The browser calibrates the axes from live team spawn clusters during freeze time. Cobblestone uses
+its overview transform, which agrees with the live minimap bounds, rather than spawn-cluster fitting.
+`GET /api/state` includes `mapDiagnostics` after the browser reports a frame. It contains the active transform and
+its source per axis, minimap bounds, live and reference spawn positions, and each player's world
+and projected coordinates (including raw image pixels and screen projection).
+`frameLag` and `receivedAt` show how fresh the browser projection is relative to the collector frame.
+`mapDiagnostics.mapAsset` reports the map asset path, source, byte size, and SHA-256 so the served
+image can be checked against the one embedded in the executable. The browser sends these diagnostics
+to `POST /api/map-diagnostics`.
 
 ## Security & Anti-Cheat
 

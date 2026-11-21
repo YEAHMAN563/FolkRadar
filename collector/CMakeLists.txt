@@ -10,7 +10,6 @@ set(SOURCES
     src/cs2_process_source.cpp
     src/normalizer.cpp
     src/ipc_client.cpp
-    src/source2_overhead.cpp
     src/embedded_runtime.cpp
     src/app.rc
 )

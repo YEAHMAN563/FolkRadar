@@ -122,3 +122,70 @@ export function validateSnapshot(v) {
 
   return null;
 }
+
+export function validateMapDiagnostics(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) {
+    return 'map diagnostics must be an object';
+  }
+  if (typeof v.mapName !== 'string' || !/^[a-z0-9_]{1,64}$/i.test(v.mapName)) {
+    return 'invalid map diagnostics mapName';
+  }
+  if (!Number.isInteger(v.frameNumber) || v.frameNumber < 0 ||
+      !Number.isInteger(v.timestamp) || v.timestamp < 0) {
+    return 'invalid map diagnostics frame';
+  }
+  if (!Number.isInteger(v.imageSize) || v.imageSize < 1 || v.imageSize > 8192) {
+    return 'invalid map diagnostics imageSize';
+  }
+  if (!v.transform || typeof v.transform !== 'object' ||
+      !['x', 'y'].every(axis => v.transform[axis] &&
+        Number.isFinite(v.transform[axis].scale) &&
+        Number.isFinite(v.transform[axis].offset))) {
+    return 'invalid map diagnostics transform';
+  }
+  if (!v.transformSource || typeof v.transformSource !== 'object' ||
+      !['x', 'y'].every(axis => typeof v.transformSource[axis] === 'string')) {
+    return 'invalid map diagnostics transform source';
+  }
+  if (v.overview !== null &&
+      (!v.overview || !Number.isFinite(v.overview.posX) ||
+       !Number.isFinite(v.overview.posY) || !Number.isFinite(v.overview.scale) ||
+       !Number.isInteger(v.overview.imageSize) || v.overview.imageSize < 1 ||
+       !isPoint2(v.overview.tSpawn) || !isPoint2(v.overview.ctSpawn))) {
+    return 'invalid map diagnostics overview';
+  }
+  if (!v.minimapBounds || typeof v.minimapBounds.valid !== 'boolean' ||
+      !isVector3(v.minimapBounds.mins) || !isVector3(v.minimapBounds.maxs)) {
+    return 'invalid map diagnostics minimap bounds';
+  }
+  if (!v.spawnClusters || !isOptionalPoint(v.spawnClusters.t) ||
+      !isOptionalPoint(v.spawnClusters.ct)) {
+    return 'invalid map diagnostics spawn clusters';
+  }
+  if (!Array.isArray(v.players) || v.players.length > 64) {
+    return 'invalid map diagnostics players';
+  }
+  for (const p of v.players) {
+    if (!p || !Number.isInteger(p.entityId) || !Number.isInteger(p.team) ||
+        ![0, 2, 3].includes(p.team) || typeof p.isAlive !== 'boolean' ||
+        typeof p.isLocalPlayer !== 'boolean' || typeof p.outsideImage !== 'boolean' ||
+        typeof p.screenVisible !== 'boolean' || !isVector3(p.world) ||
+        !isPoint2(p.projected) || !isPoint2(p.imagePixel) ||
+        !isPoint2(p.display) || !isPoint2(p.screen)) {
+      return 'invalid map diagnostics player';
+    }
+  }
+  return null;
+}
+
+function isVector3(v) {
+  return v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
+}
+
+function isPoint2(v) {
+  return v && Number.isFinite(v.x) && Number.isFinite(v.y);
+}
+
+function isOptionalPoint(v) {
+  return v === null || isPoint2(v);
+}

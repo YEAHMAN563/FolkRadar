@@ -80,6 +80,7 @@ private:
     uintptr_t m_entitySystemAddress = 0;
     std::string m_detectedMapName;
     uintptr_t m_currentControllerAddress = 0;
+    uint32_t m_frameNumber = 0;
 
     // Helper methods
     bool FindCS2Process();

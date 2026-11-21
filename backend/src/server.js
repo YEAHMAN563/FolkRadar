@@ -1,10 +1,10 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import { validateSnapshot } from './validate.js';
-import { ensureMapAsset } from './map-assets.js';
+import { validateMapDiagnostics, validateSnapshot } from './validate.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../');
 const webRoot = path.join(root, 'web');
@@ -16,6 +16,7 @@ let state = {
   source: 'external', 
   error: null, 
   snapshot: null,
+  mapDiagnostics: null,
   lastUpdate: null
 };
 
@@ -37,6 +38,82 @@ const webServer = http.createServer(async (req, res) => {
     return res.end(JSON.stringify(state)); 
   }
 
+  if (req.method === 'POST' && req.url === '/api/map-diagnostics') {
+    let body = '';
+    let rejected = false;
+    req.on('data', chunk => {
+      body += chunk.toString();
+      if (body.length > 256 * 1024 && !rejected) {
+        rejected = true;
+        res.writeHead(413, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Map diagnostics payload too large' }));
+        req.destroy();
+      }
+    });
+
+    req.on('end', async () => {
+      if (rejected) return;
+      try {
+        const diagnostics = JSON.parse(body);
+        const validationError = validateMapDiagnostics(diagnostics);
+        if (validationError) {
+          res.writeHead(400, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ error: validationError }));
+        }
+        if (state.snapshot &&
+            diagnostics.mapName !== state.snapshot.gameState.mapName) {
+          res.writeHead(409, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'Map diagnostics do not match the live map' }));
+        }
+
+        const relativePath = `web/maps/${diagnostics.mapName}.png`;
+        const mapPath = path.join(webRoot, 'maps', `${diagnostics.mapName}.png`);
+        let mapAsset = {
+          path: relativePath,
+          source: path.basename(root).toLowerCase() === 'folkvalleyradarruntime'
+            ? 'embedded-executable-runtime'
+            : 'filesystem',
+          exists: false,
+          bytes: 0,
+          sha256: null
+        };
+        try {
+          const bytes = await readFile(mapPath);
+          mapAsset = {
+            ...mapAsset,
+            exists: true,
+            bytes: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex')
+          };
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+
+        const frameLag = state.snapshot
+          ? state.snapshot.frameNumber - diagnostics.frameNumber
+          : null;
+        state = {
+          ...state,
+          mapDiagnostics: {
+            ...diagnostics,
+            receivedAt: Date.now(),
+            frameLag,
+            mapAsset
+          }
+        };
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ success: true, mapAsset }));
+      } catch (error) {
+        if (res.headersSent) return;
+        const parseError = error instanceof SyntaxError;
+        res.writeHead(parseError ? 400 : 500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: parseError ? 'Invalid JSON' : 'Could not read map asset' }));
+        if (!parseError) console.error('[Map diagnostics] Failed to read map asset:', error);
+      }
+    });
+    return;
+  }
+
   // Serve static files
   const file = req.url === '/' ? 'index.html' : path.basename(decodeURIComponent(req.url.split('?')[0]));
   
@@ -47,16 +124,7 @@ const webServer = http.createServer(async (req, res) => {
       const body = await readFile(mapPath);
       res.writeHead(200, { 'content-type': 'image/png' });
       return res.end(body);
-    } catch {
-      // Generate missing map radar from the installed CS2 DDS overview.
-      const map = file.slice(0, -4);
-      const generated = await ensureMapAsset(map, webRoot);
-      if (generated) {
-        const body = await readFile(generated);
-        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' });
-        return res.end(body);
-      }
-    }
+    } catch {}
   }
 
   try { 
@@ -99,11 +167,18 @@ function publish() {
 }
 
 function updateState(snapshot) {
+  const mapDiagnostics = state.mapDiagnostics?.mapName === snapshot.gameState.mapName
+    ? {
+        ...state.mapDiagnostics,
+        frameLag: snapshot.frameNumber - state.mapDiagnostics.frameNumber
+      }
+    : null;
   state = { 
     connection: 'connected', 
     source: 'external', 
     error: null, 
     snapshot: snapshot,
+    mapDiagnostics: mapDiagnostics,
     lastUpdate: Date.now()
   };
   publish();

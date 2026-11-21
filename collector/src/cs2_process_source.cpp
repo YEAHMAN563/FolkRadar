@@ -150,7 +150,7 @@ bool CS2ProcessDataSource::CaptureSnapshot(GameSnapshot& outSnapshot) {
 
     outSnapshot.Clear();
     outSnapshot.timestamp = GetTickCount64();
-    outSnapshot.frameNumber++;
+    outSnapshot.frameNumber = ++m_frameNumber;
 
     // Read view matrix
     if (!ReadViewMatrix(outSnapshot.viewMatrix.matrix)) {

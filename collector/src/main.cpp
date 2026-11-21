@@ -1,7 +1,6 @@
 #include "../include/data_source.h"
 #include "../include/normalizer.h"
 #include "../include/ipc_client.h"
-#include "../include/source2_overhead.h"
 #include "../include/embedded_runtime.h"
 #include <winsock2.h>
 #include <Windows.h>
@@ -136,7 +135,7 @@ int main(int argc, char* argv[]) {
 #endif
     std::signal(SIGINT, SignalHandler); std::signal(SIGTERM, SignalHandler);
     std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(2)); OpenBrowserToRadar(); }).detach();
-    uint32_t errors = 0; std::string lastMap;
+    uint32_t errors = 0;
     while (g_running) {
         if (!source->IsValid()) { if (++errors >= 10) break; std::this_thread::sleep_for(std::chrono::seconds(1)); continue; }
         GameSnapshot snapshot;
@@ -144,7 +143,6 @@ int main(int argc, char* argv[]) {
         errors = 0;
         for (auto& player : snapshot.players) DataNormalizer::NormalizePlayer(player);
         DataNormalizer::NormalizeGameState(snapshot.gameState);
-        if (snapshot.gameState.mapName[0] && lastMap != snapshot.gameState.mapName) { EnsureSource2OverheadMap(snapshot.gameState.mapName, (g_runtimeRoot / "web").string()); lastMap = snapshot.gameState.mapName; }
         DataNormalizer::CalculateScreenPositions(snapshot);
         if (DataNormalizer::ValidateSnapshot(snapshot)) ipc.SendData(JsonSerializer::SerializeSnapshot(snapshot));
         std::this_thread::sleep_for(std::chrono::milliseconds(16));

@@ -1,0 +1,47 @@
+# Git ignore rules for Folk Valley Radar
+# (comment lines start with '#', path separators are '/')
+
+# --- C++ / CMake build output ---
+/build/
+/collector/build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CMakeUserPresets.json
+
+# --- Visual Studio ---
+/.vs/
+/x64/
+*.vcxproj.user
+*.suo
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+*.tlog
+Release/
+Debug/
+
+# --- Compiled binaries and logs ---
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.log
+
+# --- CS2 SDK (generated/third-party, not part of this project) ---
+/include/
+/cs2-sdk.exe
+/cs2_sdk.exe
+
+# --- Node.js ---
+node_modules/
+npm-debug.log*
+.env
+.env.*
+
+# --- OS / editor junk ---
+Thumbs.db
+Desktop.ini
+.DS_Store
