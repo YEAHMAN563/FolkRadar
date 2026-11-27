@@ -2,7 +2,7 @@
 
 // CS2 Memory Patterns for Signature Scanning
 // Generated from: https://github.com/a2x/cs2-dumper
-// Last Updated: 2026-11-21
+// Last Updated: 2026-11-27
 //
 // These patterns are used to dynamically find offsets when they change after game updates.
 // Patterns are byte sequences with wildcards (?) for variable bytes.
@@ -22,7 +22,7 @@ namespace CS2Patterns {
         constexpr const char* dwLocalPlayerController = "48 8B 05 ? ? ? ? 41 89 BE";
 
         // LocalPlayerPawn pattern (riprel, offset 3)
-        // Note: dwLocalPlayerPawn resolved via pPrediction RVA 0x25579C0
+        // Note: dwLocalPlayerPawn resolved via pPrediction RVA 0x255E9C0
         constexpr const char* dwLocalPlayerPawn = "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 40 53 56 41 54";
 
         // ViewMatrix (pWorldToProjectionMatrix) pattern (riprel, offset 3)
@@ -46,6 +46,15 @@ namespace CS2Patterns {
 
         // EntitySystem pattern (riprel, offset 3)
         constexpr const char* dwEntitySystem = "48 8B 0D ? ? ? ? 48 89 7C 24 60 8B FB";
+
+        // Sensitivity pattern (riprel, offset 3)
+        constexpr const char* dwSensitivity = "48 8D 0D ? ? ? ? 0F 57 C9 0F 28 F0";
+
+        // ViewRender pattern (riprel, offset 3)
+        constexpr const char* dwViewRender = "48 89 05 ? ? ? ? 48 8B C8 48 85 C0";
+
+        // WeaponC4 pattern (riprel, offset 3)
+        constexpr const char* dwWeaponC4 = "48 8B 15 ? ? ? ? 48 8B 5C 24 ? FF C0 89 05 ? ? ? ? 48 8B C6 48 89 34 EA 80 BE";
     }
 
     // Pattern scanning helper structure
@@ -70,6 +79,9 @@ namespace CS2Patterns {
         {"dwCSGOInput",             "client.dll", ClientDll::dwCSGOInput,             0, true, 3},
         {"dwGlowManager",           "client.dll", ClientDll::dwGlowManager,           0, true, 3},
         {"dwEntitySystem",          "client.dll", ClientDll::dwEntitySystem,          0, true, 3},
+        {"dwSensitivity",           "client.dll", ClientDll::dwSensitivity,           0, true, 3},
+        {"dwViewRender",            "client.dll", ClientDll::dwViewRender,            0, true, 3},
+        {"dwWeaponC4",              "client.dll", ClientDll::dwWeaponC4,              0, true, 3},
     };
 }
 
